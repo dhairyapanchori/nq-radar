@@ -1,0 +1,78 @@
+app:
+  name: "NQ Radar V5"
+  version: "5.0.0"
+  timezone: "America/New_York"
+  secondary_timezone: "Asia/Kolkata"
+  log_level: "INFO"
+
+schedule:
+  reports:
+    morning_briefing:
+      time_et: "07:00"
+      label: "THE BIG MORNING BRIEFING"
+      target_chars: 3500
+    premarket_update:
+      time_et: "09:00"
+      label: "FINAL PRE-MARKET UPDATE"
+      target_chars: 2600
+    after_open_reaction:
+      time_et: "10:30"
+      label: "AFTER-OPEN MARKET REACTION"
+      target_chars: 2600
+  catchup_window_minutes: 35
+  poll_interval_seconds: 20
+  consecutive_failures_alert_threshold: 3
+
+ollama:
+  host: "http://127.0.0.1:11434"
+  model: "qwen2.5:3b"
+  timeout_seconds: 90
+  startup_wait_seconds: 45
+  keep_alive: "2m"
+  unload_after_run: true
+  temperature: 0.15
+  num_ctx: 3072
+  max_articles_per_run: 5
+
+news:
+  max_article_age_hours: 28
+  request_timeout_seconds: 12
+  user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+  max_article_chars: 2800
+
+market:
+  request_timeout_seconds: 12
+  cache_ttl_seconds: 120
+  tickers:
+    nq_futures: "NQ=F"
+    qqq: "QQQ"
+    ndx: "^NDX"
+    vix: "^VIX"
+    dxy: "DX-Y.NYB"
+    us10y: "^TNX"
+    us2y: "^IRX"
+    gold: "GC=F"
+    oil: "CL=F"
+  tech_leaders:
+    - "NVDA"
+    - "MSFT"
+    - "AAPL"
+    - "AMZN"
+    - "GOOGL"
+    - "META"
+    - "AVGO"
+    - "AMD"
+    - "MU"
+  semis_etf: "SOXX"
+  global_indices:
+    nikkei: "^N225"
+    hang_seng: "^HSI"
+    dax: "^GDAXI"
+    ftse: "^FTSE"
+    stoxx50: "^STOXX50E"
+
+telegram:
+  bot_username: "Dhairya_NQ_Radar_Bot"
+  max_message_chars: 3500
+  hard_limit_chars: 4096
+  request_timeout_seconds: 20

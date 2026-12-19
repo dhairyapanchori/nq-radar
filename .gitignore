@@ -1,0 +1,47 @@
+# Secrets & credentials (NEVER commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Virtual environments & Python artifacts
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local AI models & weights
+.ollama/
+models/
+*.gguf
+*.bin
+*.safetensors
+*.pt
+*.pth
+
+# Runtime logs, private state & generated archives
+logs/
+*.log
+data/state.json
+data/scheduler_state.json
+data/*.lock
+data/cache/
+backups/
+*.zip
+*.tar.gz
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

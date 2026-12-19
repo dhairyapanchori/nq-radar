@@ -1,0 +1,98 @@
+# Free, reliable primary and secondary news sources for NQ traders
+
+rss_feeds:
+  # Primary Official & Institutional Sources
+  - name: "Federal Reserve Press Releases"
+    url: "https://www.federalreserve.gov/feeds/press_all.xml"
+    category: "fed"
+    priority: 1
+    primary: true
+
+  - name: "Federal Reserve Speeches"
+    url: "https://www.federalreserve.gov/feeds/speeches.xml"
+    category: "fed"
+    priority: 1
+    primary: true
+
+  - name: "BLS Latest Releases"
+    url: "https://www.bls.gov/feed/bls_latest.rss"
+    category: "macro"
+    priority: 1
+    primary: true
+
+  - name: "BEA News Releases"
+    url: "https://apps.bea.gov/rss/rss.xml"
+    category: "macro"
+    priority: 1
+    primary: true
+
+  - name: "SEC Press Releases"
+    url: "https://www.sec.gov/news/pressreleases.rss"
+    category: "tech_reg"
+    priority: 2
+    primary: true
+
+  - name: "Nasdaq Market News"
+    url: "https://www.nasdaq.com/feed/rssoutbound?category=Markets"
+    category: "markets"
+    priority: 2
+    primary: true
+
+  - name: "Nasdaq Technology News"
+    url: "https://www.nasdaq.com/feed/rssoutbound?category=Technology"
+    category: "tech"
+    priority: 2
+    primary: true
+
+  # Secondary Reputable Financial News
+  - name: "CNBC Top News"
+    url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114"
+    category: "markets"
+    priority: 2
+    primary: false
+
+  - name: "CNBC US Economy"
+    url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258"
+    category: "macro"
+    priority: 2
+    primary: false
+
+  - name: "CNBC Technology"
+    url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=19854910"
+    category: "tech"
+    priority: 2
+    primary: false
+
+  - name: "CNBC Bonds & Rates"
+    url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664"
+    category: "bonds"
+    priority: 2
+    primary: false
+
+  - name: "Yahoo Finance Top Stories"
+    url: "https://finance.yahoo.com/news/rssindex"
+    category: "markets"
+    priority: 3
+    primary: false
+
+  - name: "MarketWatch Top Stories"
+    url: "https://feeds.content.marketwatch.com/marketwatch/topstories/"
+    category: "markets"
+    priority: 3
+    primary: false
+
+  - name: "NVIDIA Newsroom"
+    url: "https://nvidianews.nvidia.com/releases.xml"
+    category: "tech"
+    priority: 1
+    primary: true
+
+# Topic keywords for NQ relevance scoring (used only for ranking/filtering, NOT AI replacement)
+relevance_keywords:
+  fed: ["federal reserve", "fomc", "powell", "interest rate", "rate cut", "rate hike", "monetary policy", "fedwatch", "hawkish", "dovish", "quantitative"]
+  inflation: ["cpi", "core cpi", "pce", "core pce", "ppi", "inflation", "consumer price", "producer price"]
+  employment: ["nonfarm", "nfp", "payroll", "unemployment", "jobless claims", "jolts", "labor market", "hourly earnings"]
+  growth: ["gdp", "pmi", "ism", "retail sales", "consumer confidence", "durable goods", "industrial production"]
+  bonds: ["treasury", "10-year", "2-year", "yield", "bond auction", "fiscal deficit", "borrowing"]
+  tech: ["nvidia", "nvda", "microsoft", "msft", "apple", "aapl", "amazon", "amzn", "alphabet", "googl", "meta", "broadcom", "avgo", "amd", "micron", "semiconductor", "chip", "ai data center", "export restriction", "nasdaq"]
+  global: ["china", "tariff", "trade war", "sanction", "opec", "crude oil", "geopolitical", "banking", "liquidity", "credit stress"]
