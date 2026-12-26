@@ -57,18 +57,22 @@ def compute_fundamental_bias(
     bullish_factors: list[str] = []
     bearish_factors: list[str] = []
 
-    # 1. US 10-Year Yield (^TNX) — critical discount-rate driver for NQ
+    # 1. US 10-Year Yield (^TNX) — critical discount-rate driver for NQ (report in basis points)
     us10y = market.core.get("us10y")
     if us10y and us10y.available and us10y.change_pct is not None:
         data_points += 1
-        if us10y.change_pct <= -1.0:
+        bps = round(us10y.change_abs * 100) if us10y.change_abs is not None else None
+        move_str = f"{bps:+d} bps" if bps is not None else f"{us10y.change_pct:+.2f}% rel."
+        is_easing = (bps is not None and bps <= -4) or (bps is None and us10y.change_pct <= -1.0)
+        is_climbing = (bps is not None and bps >= 4) or (bps is None and us10y.change_pct >= 1.0)
+        if is_easing:
             today_score += 1.4
             short_term_score += 1.2
-            bullish_factors.append(f"US 10Y yield easing ({us10y.price}%, {us10y.change_pct:+.2f}%), relieving tech valuation pressure.")
-        elif us10y.change_pct >= 1.0:
+            bullish_factors.append(f"US 10Y yield easing ({move_str} to {us10y.price:.2f}%), relieving tech valuation pressure.")
+        elif is_climbing:
             today_score -= 1.4
             short_term_score -= 1.2
-            bearish_factors.append(f"US 10Y yield climbing ({us10y.price}%, {us10y.change_pct:+.2f}%), tightening financial conditions for growth stocks.")
+            bearish_factors.append(f"US 10Y yield climbing ({move_str} to {us10y.price:.2f}%), tightening financial conditions for growth stocks.")
 
     # 2. VIX Volatility
     vix = market.core.get("vix")

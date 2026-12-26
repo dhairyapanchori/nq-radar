@@ -230,3 +230,77 @@ def test_et_and_ist_conversion_and_scenarios() -> None:
     assert "IST" in ist_s
     note = build_scenario_note("US Core CPI m/m")
     assert "Higher:" in note and "Lower:" in note
+
+
+def test_7am_report_excludes_future_1015am_market_data() -> None:
+    market = MarketSnapshot(collected_at_et="2026-12-28 10:15:00 ET")
+    market.core["nq_futures"] = QuoteSnapshot(
+        "NQ=F", "NQ Futures", 26086.0, 26015.0, 0.27, "2026-12-28 10:15 ET", change_abs=71.0, available=True
+    )
+    market.core["us10y"] = QuoteSnapshot(
+        "^TNX", "US 10Y Yield (%)", 4.52, 4.58, -1.31, "2026-12-28 10:15 ET", change_abs=-0.06, available=True
+    )
+    now_7am = datetime(2026, 12, 28, 7, 0, tzinfo=ET_TZ)
+    session = get_session_status(now_7am.date())
+    bias = compute_fundamental_bias(MarketSnapshot(collected_at_et="2026-12-28 07:00:00 ET"), [])
+    msg = format_briefing_message("morning_briefing", now_7am, session, market, [], bias, [], True)
+    assert "26,086.00" not in msg
+    assert "10:15 ET" not in msg
+    assert "N/A (unavailable)" in msg
+
+
+def test_9am_report_excludes_post_9am_articles() -> None:
+    art_late = NewsArticle(
+        article_id="late1",
+        title="Breaking 9:45 AM headline",
+        url="https://www.cnbc.com/2026/12/28/late-headline.html",
+        source_name="CNBC Top News",
+        category="tech",
+        is_primary_source=False,
+        published_utc=datetime(2026, 12, 28, 9, 45, tzinfo=ET_TZ).astimezone(timezone.utc),
+        rss_summary="Late article published after 9 AM ET.",
+        full_text="Late article body.",
+        full_text_accessible=True,
+        access_note="ok",
+        relevance_score=8.0,
+        matched_topics=["tech"],
+    )
+    story_late = deterministic_fallback_story(art_late, "test")
+    now_9am = datetime(2026, 12, 28, 9, 0, tzinfo=ET_TZ)
+    session = get_session_status(now_9am.date())
+    bias = compute_fundamental_bias(_sample_market(), [])
+    msg = format_briefing_message("premarket_update", now_9am, session, _sample_market(), [story_late], bias, [], True)
+    assert "Breaking 9:45 AM headline" not in msg
+
+
+def test_1030am_partial_first_hour_disclosure() -> None:
+    market = _sample_market()
+    market.first_hour_nq_points = 44.8
+    market.first_hour_nq_change_pct = 0.21
+    market.first_hour_open_price = 21455.2
+    market.first_hour_latest_price = 21500.0
+    market.first_hour_latest_time_et = "10:15 AM ET"
+    market.first_hour_data_fresh = True
+    now_1030 = datetime(2026, 6, 15, 10, 30, tzinfo=ET_TZ)
+    session = get_session_status(now_1030.date())
+    bias = compute_fundamental_bias(market, [])
+    msg = format_briefing_message("after_open_reaction", now_1030, session, market, [], bias, [], True)
+    assert "data available through 10:15 AM ET" in msg
+    assert "not a full 60-min read" in msg
+    assert "4.15% (-7 bps" in msg
+
+
+def test_article_specific_url_and_yield_bps_formatting() -> None:
+    from src.news.collector import is_article_specific_url
+
+    assert is_article_specific_url("https://www.cnbc.com/bonds") is False
+    assert is_article_specific_url("https://www.cnbc.com/tech/") is False
+    assert is_article_specific_url("https://news.google.com/rss/articles/xyz") is False
+    assert is_article_specific_url("https://www.federalreserve.gov/newsevents/pressreleases/monetary20260128a.htm") is True
+
+    market = MarketSnapshot(collected_at_et="2026-12-28 07:00:00 ET")
+    market.core["us10y"] = QuoteSnapshot(
+        "^TNX", "US 10Y Yield (%)", 4.52, 4.58, -1.31, "2026-12-28 06:55 ET", change_abs=-0.06, available=True
+    )
+    bias = compute_fundamental_bias(market, [])
+    assert "-6 bps" in bias.strongest_bullish[0]

@@ -90,6 +90,35 @@ def _score_relevance(
     return round(score, 2), matched
 
 
+GENERIC_SECTION_SLUGS = {
+    "", "/", "bonds", "tech", "technology", "markets", "market", "news",
+    "economy", "finance", "business", "stocks", "latest", "home",
+}
+
+
+def is_article_specific_url(url: str) -> bool:
+    """Return True only if url appears to point to a specific article/release, not a generic landing page."""
+    if not url:
+        return False
+    try:
+        parsed = urlparse(url.strip())
+    except Exception:
+        return False
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return False
+    host = parsed.netloc.lower()
+    if "news.google.com" in host:
+        return False
+    path = (parsed.path or "").strip("/")
+    if not path:
+        return False
+    # Reject single-segment generic section pages (e.g. cnbc.com/bonds, cnbc.com/tech)
+    segments = [s for s in path.split("/") if s]
+    if len(segments) == 1 and segments[0].lower() in GENERIC_SECTION_SLUGS:
+        return False
+    return True
+
+
 def fetch_full_article_text(
     url: str,
     user_agent: str,

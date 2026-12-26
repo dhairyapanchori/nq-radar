@@ -148,6 +148,88 @@ def _fetch_single_quote(symbol: str, label: str) -> QuoteSnapshot:
         )
 
 
+def _parse_quote_time_et(q: QuoteSnapshot) -> datetime | None:
+    if q.quote_dt_et is not None:
+        return q.quote_dt_et.astimezone(ET_TZ) if q.quote_dt_et.tzinfo else q.quote_dt_et.replace(tzinfo=ET_TZ)
+    if not q.quote_time_et:
+        return None
+    for fmt in ("%Y-%m-%d %H:%M ET", "%Y-%m-%d %H:%M:%S ET"):
+        try:
+            return datetime.strptime(q.quote_time_et.strip(), fmt).replace(tzinfo=ET_TZ)
+        except ValueError:
+            continue
+    return None
+
+
+def _mask_future_quote(q: QuoteSnapshot | None, cutoff_et: datetime) -> QuoteSnapshot | None:
+    if q is None or not q.available:
+        return q
+    q_dt = _parse_quote_time_et(q)
+    if q_dt is not None and q_dt > cutoff_et:
+        return QuoteSnapshot(
+            symbol=q.symbol,
+            label=q.label,
+            price=None,
+            prev_close=None,
+            change_pct=None,
+            quote_time_et=None,
+            change_abs=None,
+            quote_dt_et=None,
+            is_delayed=True,
+            delay_note=q.delay_note,
+            available=False,
+            error=f"Excluded: quote timestamp ({q.quote_time_et}) is after report cutoff",
+        )
+    return q
+
+
+def sanitize_market_for_cutoff(market: MarketSnapshot, cutoff_et: datetime) -> MarketSnapshot:
+    """Return a copy of MarketSnapshot excluding any quote timestamped after cutoff_et."""
+    cutoff = cutoff_et.astimezone(ET_TZ) if cutoff_et.tzinfo else cutoff_et.replace(tzinfo=ET_TZ)
+    new_core = {k: _mask_future_quote(v, cutoff) for k, v in market.core.items() if v is not None}
+    new_tech = [mq for mq in (_mask_future_quote(q, cutoff) for q in market.tech_leaders) if mq is not None]
+    new_semis = _mask_future_quote(market.semis, cutoff)
+    new_global = [mq for mq in (_mask_future_quote(q, cutoff) for q in market.global_indices) if mq is not None]
+
+    # Check first-hour data against cutoff
+    fh_pct = market.first_hour_nq_change_pct
+    fh_pts = market.first_hour_nq_points
+    fh_open = market.first_hour_open_price
+    fh_last = market.first_hour_latest_price
+    fh_time = market.first_hour_latest_time_et
+    fh_fresh = market.first_hour_data_fresh
+    fh_note = market.first_hour_note
+
+    if fh_pct is not None and fh_time:
+        try:
+            t_obj = datetime.strptime(fh_time.replace(" ET", "").strip(), "%I:%M %p").time()
+            fh_dt = datetime.combine(cutoff.date(), t_obj, tzinfo=ET_TZ)
+            if fh_dt > cutoff:
+                fh_pct = fh_pts = fh_open = fh_last = None
+                fh_time = None
+                fh_fresh = False
+                fh_note = f"Excluded: intraday snapshot was after report cutoff ({cutoff.strftime('%I:%M %p ET').lstrip('0')})."
+        except ValueError:
+            pass
+
+    return MarketSnapshot(
+        collected_at_et=market.collected_at_et,
+        core=new_core,  # type: ignore[arg-type]
+        tech_leaders=new_tech,
+        semis=new_semis,
+        global_indices=new_global,
+        first_hour_nq_change_pct=fh_pct,
+        first_hour_nq_points=fh_pts,
+        first_hour_open_price=fh_open,
+        first_hour_latest_price=fh_last,
+        first_hour_latest_time_et=fh_time,
+        first_hour_data_fresh=fh_fresh,
+        first_hour_note=fh_note,
+        discrepancy_warning=check_nq_qqq_discrepancy(new_core.get("nq_futures"), new_core.get("qqq")),
+        warnings=list(market.warnings),
+    )
+
+
 def check_nq_qqq_discrepancy(
     nq: QuoteSnapshot | None,
     qqq: QuoteSnapshot | None,

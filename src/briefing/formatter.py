@@ -19,7 +19,8 @@ from src.analysis.bias import FundamentalBiasReport
 from src.analysis.interpreter import InterpretedStory
 from src.calendar.economic import EconomicEvent, format_short_time_et_ist
 from src.calendar.holidays import SessionStatus
-from src.market.collector import MarketSnapshot, QuoteSnapshot
+from src.market.collector import MarketSnapshot, QuoteSnapshot, sanitize_market_for_cutoff
+from src.news.collector import is_article_specific_url
 
 ET_TZ = ZoneInfo("America/New_York")
 IST_TZ = ZoneInfo("Asia/Kolkata")
@@ -44,10 +45,23 @@ def _bias_tag(label: str) -> str:
 
 def _short_source_link(story: InterpretedStory) -> str:
     url = (story.article.url or "").strip()
-    if not url:
-        return story.article.source_name
-    host = urlparse(url).netloc.replace("www.", "")
-    return f"{host} ({url})" if host else url
+    if is_article_specific_url(url):
+        host = urlparse(url).netloc.replace("www.", "")
+        return f"{host} ({url})" if host else url
+    return f"{story.article.source_name} (direct article URL unavailable)"
+
+
+def _fmt_yield_bps(q: QuoteSnapshot | None) -> str:
+    """Format Treasury yield movement clearly in basis points (1 bp = 0.01%)."""
+    if q is None or not q.available or q.price is None:
+        return "N/A (unavailable)"
+    if q.change_abs is not None:
+        bps = round(q.change_abs * 100)
+        rel = f", {q.change_pct:+.2f}% rel." if q.change_pct is not None else ""
+        return f"{q.price:,.2f}% ({bps:+d} bps{rel})"
+    if q.change_pct is not None:
+        return f"{q.price:,.2f}% ({q.change_pct:+.2f}% rel.)"
+    return f"{q.price:,.2f}%"
 
 
 def _fmt_price(q: QuoteSnapshot | None, decimals: int = 2, suffix: str = "") -> str:
@@ -226,8 +240,13 @@ def format_briefing_message(
     max_chars: int = 3500,
 ) -> str:
     """Build one compact, complete Telegram briefing matching the December 11 style."""
-    # Always enforce strict timezone-aware filtering for upcoming vs released events
+    # Always enforce strict timezone-aware filtering for market data, stories, and events
     now_ref = now_et.astimezone(ET_TZ) if now_et.tzinfo else now_et.replace(tzinfo=ET_TZ)
+    market = sanitize_market_for_cutoff(market, now_ref)
+    stories = [
+        st for st in stories
+        if st.article.published_utc.astimezone(ET_TZ) <= now_ref
+    ]
     upcoming_events = [
         ev for ev in events
         if (ev.event_dt_et.astimezone(ET_TZ) if ev.event_dt_et.tzinfo else ev.event_dt_et.replace(tzinfo=ET_TZ)) > now_ref
@@ -275,9 +294,14 @@ def format_briefing_message(
             open_s = f"{market.first_hour_open_price:,.2f}" if market.first_hour_open_price is not None else "N/A"
             last_s = f"{market.first_hour_latest_price:,.2f}" if market.first_hour_latest_price is not None else "N/A"
             day_pct_s = f" ({nq.change_pct:+.2f}% on the day)" if (nq and nq.change_pct is not None) else ""
-            delay_s = "" if market.first_hour_data_fresh else " [delayed feed]"
+            if market.first_hour_latest_time_et:
+                through_s = f" (data available through {market.first_hour_latest_time_et}; not a full 60-min read)" if not market.first_hour_latest_time_et.startswith("10:30") else ""
+                range_s = f"09:30 ET open ({open_s}) to {market.first_hour_latest_time_et} ({last_s})"
+            else:
+                through_s = "" if market.first_hour_data_fresh else " [delayed feed]"
+                range_s = f"09:30 ET open ({open_s}) to {last_s}"
             sec1.append(
-                f"• First-Hour Movement{delay_s}: NQ moved {pts} ({market.first_hour_nq_change_pct:+.2f}%) from 09:30 ET open ({open_s}) to {last_s}{day_pct_s}."
+                f"• First-Hour Movement{through_s}: NQ moved {pts} ({market.first_hour_nq_change_pct:+.2f}%) from {range_s}{day_pct_s}."
             )
             morning_bias = (previous_summary or {}).get("today_bias", bias.today_bias)
             align = (
@@ -302,7 +326,7 @@ def format_briefing_message(
 
         sec3 = [
             "🌍 3. YIELDS, DOLLAR & VIX BEHAVIOUR",
-            f"• 10-Year Bond Yield: {_fmt_quote_pts(us10y, suffix='%', unit='pts')}.",
+            f"• 10-Year Bond Yield: {_fmt_yield_bps(us10y)}.",
             f"• Market Fear Index (VIX): {_fmt_quote_pts(vix)}.",
             f"• US Dollar Index (DXY): {_fmt_quote_pct(dxy)}.",
         ]
@@ -347,7 +371,7 @@ def format_briefing_message(
         sec2 = [
             "📈 2. PRE-MARKET MARKET CONDITIONS",
             f"• NQ Futures: {_fmt_quote_pct(nq, show_time=True)} | QQQ: {_fmt_quote_pct(qqq)}.",
-            f"• 10Y Yield: {_fmt_quote_pts(us10y, suffix='%', unit='pts')} | VIX: {_fmt_quote_pts(vix)} | DXY: {_fmt_quote_pct(dxy)}.",
+            f"• 10Y Yield: {_fmt_yield_bps(us10y)} | VIX: {_fmt_quote_pts(vix)} | DXY: {_fmt_quote_pct(dxy)}.",
         ]
         if market.semis and market.semis.available:
             sec2.append(f"• Semis ({market.semis.symbol}): {_fmt_quote_pct(market.semis)}.")
@@ -400,7 +424,7 @@ def format_briefing_message(
         glob_str = " | ".join(f"{q.label.split()[0]} {q.change_pct:+.2f}%" for q in avail_global[:4])
         sec3.append(f"• Global: {glob_str}.")
     sec3.append(f"• NQ Futures: {_fmt_quote_pct(nq, show_time=True)} | QQQ: {_fmt_quote_pct(qqq)}.")
-    sec3.append(f"• 10Y Yield: {_fmt_quote_pts(us10y, suffix='%', unit='pts')} | DXY: {_fmt_quote_pct(dxy)} | VIX: {_fmt_quote_pts(vix)}.")
+    sec3.append(f"• 10Y Yield: {_fmt_yield_bps(us10y)} | DXY: {_fmt_quote_pct(dxy)} | VIX: {_fmt_quote_pts(vix)}.")
     sec3.append(f"• Gold: {_fmt_quote_pct(gold)} | WTI Oil: {_fmt_quote_pct(oil)} | Semis: {_fmt_quote_pct(market.semis)}.")
     sec3.extend(_format_tech_movers(market, max_each=2))
     if market.discrepancy_warning:
