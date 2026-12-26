@@ -1,9 +1,9 @@
 # Daily Operations Guide
 
 ## 1. Daily US Trading Schedule (`America/New_York`, DST-aware)
-- **07:00 AM ET** — **THE BIG MORNING BRIEFING** (2–3 min read): Full macro, overnight Asia/Europe, Fed/rates, yields/DXY/VIX/oil/gold, tech & semis, economic calendar, dual-horizon bias.
-- **09:00 AM ET** — **FINAL PRE-MARKET UPDATE** (1–2 min read): What changed since 7 AM, breaking news, pre-market tech movers, opening bell watchpoints.
-- **10:30 AM ET** — **AFTER-OPEN MARKET REACTION** (1–2 min read): First-hour NQ reaction, leaders/laggards, confirmation vs divergence vs morning bias (or Futures Holiday Review when cash equities are closed).
+- **07:00 AM ET** — **THE BIG MORNING BRIEFING** (~250–350 words, 2–3 min read): Overall mood, max 3 overnight/previous-session developments with short source links, global/cross-asset snapshot, strictly upcoming economic calendar (ET & IST), and final bias summary.
+- **09:00 AM ET** — **FINAL PRE-MARKET UPDATE** (~160–220 words, 1–2 min read): Only what changed since the morning report, pre-market conditions, strictly upcoming catalysts, opening bell outlook, and final bias summary.
+- **10:30 AM ET** — **AFTER-OPEN MARKET REACTION** (~170–230 words, 1–2 min read): Compact first-hour review — initial bias vs first-hour NQ move (points & %), tech leaders/laggards, 10Y yield/VIX/DXY changes, session outlook & upcoming catalysts, and final bias summary (or Futures Holiday Review when cash equities are closed).
 
 > **Note**: Your Windows PC must remain powered on and logged into your Windows account (screen may be locked) for the local scheduler to run.
 

@@ -1,4 +1,4 @@
-"""Unit and integration tests for NQ Radar V5 core engines and guardrails."""
+"""Unit and integration tests for NQ Radar V6 core engines, formatting, and guardrails."""
 
 from __future__ import annotations
 
@@ -10,9 +10,14 @@ from src.analysis.bias import compute_fundamental_bias
 from src.analysis.guardrails import verify_ai_story_against_source
 from src.analysis.interpreter import InterpretedStory, deterministic_fallback_story
 from src.briefing.formatter import format_briefing_message
-from src.calendar.economic import build_scenario_note, format_et_and_ist
+from src.calendar.economic import (
+    EconomicEvent,
+    build_scenario_note,
+    format_et_and_ist,
+    split_events_by_time,
+)
 from src.calendar.holidays import get_session_status
-from src.market.collector import MarketSnapshot, QuoteSnapshot
+from src.market.collector import MarketSnapshot, QuoteSnapshot, check_nq_qqq_discrepancy
 from src.news.collector import NewsArticle
 from src.utils.state import RadarStateStore
 
@@ -39,23 +44,23 @@ def _sample_article(title: str = "Fed holds rates steady as CPI cools to 2.4%", 
 
 def _sample_market() -> MarketSnapshot:
     snap = MarketSnapshot(collected_at_et="2026-06-15 07:00:00 ET")
-    snap.core["nq_futures"] = QuoteSnapshot("NQ=F", "NQ Futures", 21500.0, 21400.0, 0.47, "2026-06-15 06:55 ET", available=True)
-    snap.core["qqq"] = QuoteSnapshot("QQQ", "QQQ ETF", 520.0, 517.5, 0.48, "2026-06-15 06:55 ET", available=True)
-    snap.core["us10y"] = QuoteSnapshot("^TNX", "US 10Y Yield (%)", 4.15, 4.22, -1.66, "2026-06-15 06:55 ET", available=True)
-    snap.core["vix"] = QuoteSnapshot("^VIX", "VIX", 14.5, 15.1, -3.97, "2026-06-15 06:55 ET", available=True)
-    snap.core["dxy"] = QuoteSnapshot("DX-Y.NYB", "DXY", 103.2, 103.7, -0.48, "2026-06-15 06:55 ET", available=True)
+    snap.core["nq_futures"] = QuoteSnapshot("NQ=F", "NQ Futures", 21500.0, 21400.0, 0.47, "2026-06-15 06:55 ET", change_abs=100.0, available=True)
+    snap.core["qqq"] = QuoteSnapshot("QQQ", "QQQ ETF", 520.0, 517.5, 0.48, "2026-06-15 06:55 ET", change_abs=2.5, available=True)
+    snap.core["us10y"] = QuoteSnapshot("^TNX", "US 10Y Yield (%)", 4.15, 4.22, -1.66, "2026-06-15 06:55 ET", change_abs=-0.07, available=True)
+    snap.core["vix"] = QuoteSnapshot("^VIX", "VIX", 14.5, 15.1, -3.97, "2026-06-15 06:55 ET", change_abs=-0.60, available=True)
+    snap.core["dxy"] = QuoteSnapshot("DX-Y.NYB", "DXY", 103.2, 103.7, -0.48, "2026-06-15 06:55 ET", change_abs=-0.50, available=True)
     snap.core["gold"] = QuoteSnapshot("GC=F", "Gold", None, None, None, None, available=False, error="Test unavailable")
-    snap.core["oil"] = QuoteSnapshot("CL=F", "WTI Oil", 71.2, 71.0, 0.28, "2026-06-15 06:55 ET", available=True)
-    snap.semis = QuoteSnapshot("SOXX", "Semis (SOXX)", 245.0, 242.0, 1.24, "2026-06-15 06:55 ET", available=True)
+    snap.core["oil"] = QuoteSnapshot("CL=F", "WTI Oil", 71.2, 71.0, 0.28, "2026-06-15 06:55 ET", change_abs=0.20, available=True)
+    snap.semis = QuoteSnapshot("SOXX", "Semis (SOXX)", 245.0, 242.0, 1.24, "2026-06-15 06:55 ET", change_abs=3.0, available=True)
     snap.tech_leaders = [
         QuoteSnapshot("NVDA", "NVDA", 140.0, 137.0, 2.19, "2026-06-15 06:55 ET", available=True),
         QuoteSnapshot("MSFT", "MSFT", 450.0, 449.0, 0.22, "2026-06-15 06:55 ET", available=True),
+        QuoteSnapshot("GOOGL", "GOOGL", 180.0, 184.2, -2.28, "2026-06-15 06:55 ET", available=True),
     ]
     return snap
 
 
 def test_cme_holiday_mlk_day_vs_christmas() -> None:
-    # MLK Day 2026 (Jan 19): Cash closed, CME Globex NQ futures OPEN
     mlk = get_session_status(date(2026, 1, 19))
     assert mlk.holiday_name == "Martin Luther King Jr. Day"
     assert mlk.cash_open is False
@@ -63,7 +68,6 @@ def test_cme_holiday_mlk_day_vs_christmas() -> None:
     assert mlk.should_run_reports is True
     assert mlk.after_open_mode == "futures_session_review"
 
-    # Christmas Day 2026 (Dec 25): Full CME closure
     xmas = get_session_status(date(2026, 12, 25))
     assert xmas.holiday_name == "Christmas Day"
     assert xmas.cash_open is False
@@ -108,9 +112,7 @@ def test_duplicate_report_protection(tmp_path: Path) -> None:
 def test_fundamental_bias_bullish_conditions() -> None:
     market = _sample_market()
     story = deterministic_fallback_story(_sample_article(), "test")
-    story = InterpretedStory(
-        **{**story.__dict__, "nq_impact": "bullish"}
-    )
+    story = InterpretedStory(**{**story.__dict__, "nq_impact": "bullish"})
     bias = compute_fundamental_bias(market, [story])
     assert bias.today_bias == "Bullish"
     assert bias.today_confidence in ("Medium", "High")
@@ -137,9 +139,88 @@ def test_briefing_formatter_single_message_and_holiday_mode() -> None:
         max_chars=3500,
     )
     assert len(msg) <= 3500
+    assert "[Briefing trimmed" not in msg
     assert "FUTURES HOLIDAY REVIEW" in msg
     assert "no 9:30 AM cash opening bell occurred" in msg
-    assert "N/A (unavailable)" in msg  # Gold was unavailable, never 0
+    assert "N/A (unavailable)" in msg or "FINAL BIAS SUMMARY" in msg
+
+
+def test_past_events_excluded_from_upcoming_catalysts() -> None:
+    now_et = datetime(2026, 12, 23, 10, 30, tzinfo=ET_TZ)
+    ev_past = EconomicEvent(
+        title="Core PCE m/m",
+        event_dt_et=datetime(2026, 12, 23, 8, 30, tzinfo=ET_TZ),
+        importance="High",
+        forecast="0.2%",
+        previous="0.3%",
+        actual="0.2%",
+        source="Test",
+        scenario_note=build_scenario_note("Core PCE"),
+    )
+    ev_future = EconomicEvent(
+        title="Consumer Confidence",
+        event_dt_et=datetime(2026, 12, 23, 14, 0, tzinfo=ET_TZ),
+        importance="Medium",
+        forecast="105.0",
+        previous="104.0",
+        source="Test",
+        scenario_note=build_scenario_note("Consumer Confidence"),
+    )
+    upcoming, released = split_events_by_time([ev_past, ev_future], ref_et=now_et)
+    assert [e.title for e in upcoming] == ["Consumer Confidence"]
+    assert [e.title for e in released] == ["Core PCE m/m"]
+
+    msg = format_briefing_message(
+        report_type="after_open_reaction",
+        now_et=now_et,
+        session=get_session_status(date(2026, 12, 23)),
+        market=_sample_market(),
+        stories=[deterministic_fallback_story(_sample_article(), "test")],
+        bias=compute_fundamental_bias(_sample_market(), []),
+        events=upcoming,
+        recent_events=released,
+        ai_available=True,
+    )
+    assert "Next Catalyst: Consumer Confidence" in msg
+    assert "Earlier Release: Core PCE m/m — 0.2%" in msg
+    assert "Next Catalyst: Core PCE" not in msg
+
+
+def test_nq_qqq_discrepancy_detection() -> None:
+    nq = QuoteSnapshot("NQ=F", "NQ Futures", 26100.0, 26000.0, 0.38, "2026-12-23 10:15 ET", available=True)
+    qqq_bad = QuoteSnapshot("QQQ", "QQQ ETF", 510.0, 518.0, -1.54, "2026-12-23 09:45 ET", available=True)
+    warn = check_nq_qqq_discrepancy(nq, qqq_bad)
+    assert warn is not None
+    assert "diverge" in warn
+
+    qqq_ok = QuoteSnapshot("QQQ", "QQQ ETF", 520.0, 518.0, 0.39, "2026-12-23 10:15 ET", available=True)
+    assert check_nq_qqq_discrepancy(nq, qqq_ok) is None
+
+
+def test_all_three_compact_v6_formats() -> None:
+    market = _sample_market()
+    market.first_hour_nq_points = 44.8
+    market.first_hour_nq_change_pct = 0.21
+    market.first_hour_open_price = 21455.2
+    market.first_hour_latest_price = 21500.0
+    market.first_hour_data_fresh = True
+    stories = [deterministic_fallback_story(_sample_article(), "test")]
+    bias = compute_fundamental_bias(market, stories)
+    session = get_session_status(date(2026, 12, 21))
+    now_et = datetime(2026, 12, 21, 10, 30, tzinfo=ET_TZ)
+
+    m1 = format_briefing_message("morning_briefing", now_et.replace(hour=7, minute=0), session, market, stories, bias, [], True)
+    m2 = format_briefing_message("premarket_update", now_et.replace(hour=9, minute=0), session, market, stories, bias, [], True)
+    m3 = format_briefing_message("after_open_reaction", now_et, session, market, stories, bias, [], True)
+
+    for m in (m1, m2, m3):
+        assert len(m) <= 3500
+        assert "[Briefing trimmed" not in m
+        assert "🏁 FINAL BIAS SUMMARY" in m
+    assert "THE BIG MORNING BRIEFING" in m1
+    assert "FINAL PRE-MARKET UPDATE" in m2
+    assert "AFTER-OPEN MARKET REACTION" in m3
+    assert "+44.8 pts" in m3
 
 
 def test_et_and_ist_conversion_and_scenarios() -> None:

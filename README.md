@@ -6,12 +6,15 @@
 Retail futures traders often face noisy headline feeds, paywalled summaries, or cloud-AI subscriptions. NQ Radar V5 automates morning and pre-market fundamental prep 100% locally on a standard Windows laptop—with zero paid API keys, strict factual guardrails, and independent Windows Task Scheduler execution.
 
 ## Main Features
-- **3 Daily US Trading Briefings** (`America/New_York`, DST-aware): `07:00 AM ET` (Big Morning Briefing), `09:00 AM ET` (Final Pre-Market Update), `10:30 AM ET` (After-Open Market Reaction).
-- **Local AI (`qwen2.5:3b` via Ollama)**: Interprets full accessible articles in plain English with automatic RAM unloading after each run and deterministic Python fallback if Ollama is offline.
-- **Hallucination Guardrails**: Rejects AI responses that invent unsupported numbers, prices, or forecasts.
-- **Dual-Horizon Fundamental Bias**: Separate **Today's Session** and **Next 1–3 Sessions** assessments with confidence levels, strongest bullish/bearish factors, and opposing evidence.
+- **3 Daily US Trading Briefings** (`America/New_York`, DST-aware) in a **compact, scannable December 11 format** (no mid-sentence truncation, no trimming notices):
+  - `07:00 AM ET` — **THE BIG MORNING BRIEFING** (~250–350 words)
+  - `09:00 AM ET` — **FINAL PRE-MARKET UPDATE** (~160–220 words)
+  - `10:30 AM ET` — **AFTER-OPEN MARKET REACTION** (~170–230 words)
+- **Strict Calendar & Quote Quality**: Past economic releases (`event_dt <= now_et`) are never shown as upcoming; NQ vs QQQ divergences/mismatched sessions are flagged automatically.
+- **Local AI (`qwen2.5:3b` via Ollama)**: Interprets full accessible articles concisely with factual guardrails, automatic RAM unloading, and deterministic Python fallback if Ollama is offline.
+- **Dual-Horizon Fundamental Bias**: Separate **Today's Session** and **Next 1–3 Sessions** assessments with confidence levels, strongest bullish/bearish factors, and what could change the bias.
 - **Separate Cash & CME Futures Holiday Calendars**: Adapts the 10:30 AM report to a Futures Holiday Review when Nasdaq cash stocks are closed but CME Globex NQ futures remain open.
-- **Single-Message Telegram Delivery**: Every report fits cleanly within `3,500` characters with anti-duplicate protection (`data/state.json`).
+- **Single-Message Telegram Delivery**: Every report stays cleanly within `3,500` characters with anti-duplicate protection (`data/state.json`).
 - **Headless Windows Automation**: Runs silently via `pythonw.exe` under Windows Task Scheduler with auto-restart and sleep/wake catch-up.
 
 ## System Architecture & Workflow

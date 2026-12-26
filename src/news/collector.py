@@ -202,7 +202,10 @@ def collect_news(
                 summary = _normalize_text(raw_summary)[:600]
 
                 score, topics = _score_relevance(title, summary, is_primary, priority, keywords_map)
-                if score <= 0.5 and not is_primary:
+                # Strict NQ relevance gate: drop unrelated/low-impact noise
+                if not topics and not is_primary:
+                    continue
+                if score < 2.0 and not is_primary:
                     continue
 
                 # Slight penalty if already covered in an earlier report today

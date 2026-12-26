@@ -17,7 +17,7 @@ from src.analysis.bias import compute_fundamental_bias  # noqa: E402
 from src.analysis.interpreter import interpret_articles  # noqa: E402
 from src.analysis.ollama_client import OllamaClient  # noqa: E402
 from src.briefing.formatter import format_briefing_message  # noqa: E402
-from src.calendar.economic import get_upcoming_economic_events  # noqa: E402
+from src.calendar.economic import get_economic_calendar_split  # noqa: E402
 from src.calendar.holidays import get_session_status  # noqa: E402
 from src.market.collector import collect_market_snapshot  # noqa: E402
 from src.news.collector import collect_news  # noqa: E402
@@ -97,7 +97,7 @@ def run_report(
     logger.info("Interpreting %d articles (Ollama healthy=%s)...", len(articles), ollama.is_healthy())
     stories, ai_used = interpret_articles(articles, ollama, market=market, max_ai_articles=max_articles)
 
-    events, cal_notes = get_upcoming_economic_events(ref_et=now_et, days_ahead=3)
+    upcoming_events, released_events, cal_notes = get_economic_calendar_split(ref_et=now_et, days_ahead=3)
     if cal_notes:
         logger.info("Calendar notes: %s", "; ".join(cal_notes))
 
@@ -111,7 +111,8 @@ def run_report(
         market=market,
         stories=stories,
         bias=bias,
-        events=events,
+        events=upcoming_events,
+        recent_events=released_events,
         ai_available=ai_used,
         previous_summary=prev_summary,
         max_chars=max_chars,
